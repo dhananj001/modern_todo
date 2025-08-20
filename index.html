@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" class="">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional To-Do List</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        // Set theme on initial load
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+        tailwind.config = { darkMode: 'class' };
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        @keyframes slideOut { to { transform: translateX(-100%); opacity: 0; } }
+        .task-item-enter { animation: fadeIn 0.4s ease-out; }
+        .task-item-exit { animation: slideOut 0.3s ease-in forwards; }
+        .modal-enter { animation: popIn 0.3s ease-out forwards; }
+        .completed span.task-text { text-decoration: line-through; }
+        .completed { color: #9ca3af; }
+        .dark .completed { color: #6b7280; }
+        .filter-btn-active { background-color: #3b82f6; color: white; }
+        .dark .filter-btn-active { background-color: #2563eb; }
+        input, button, select { transition: all 0.2s ease-in-out; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 flex items-center justify-center min-h-screen p-4 transition-colors duration-300">
+
+    <div class="w-full max-w-lg mx-auto bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 transition-colors duration-300">
+        
+        <header class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-white">My Tasks</h1>
+                <p class="text-gray-500 dark:text-gray-400">Stay organized and productive.</p>
+            </div>
+            <button id="theme-toggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800">
+                <svg id="theme-icon-light" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <svg id="theme-icon-dark" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+        </header>
+
+        <div class="space-y-3 mb-6">
+            <input type="text" id="taskInput" placeholder="e.g., Learn about web development" class="w-full bg-gray-100 dark:bg-gray-700 border-2 border-transparent focus:border-blue-500 focus:ring-0 rounded-lg px-4 py-3 text-gray-800 dark:text-gray-200" autocomplete="off">
+            <div class="flex items-center gap-2">
+                <input type="text" id="categoryInput" placeholder="Category (e.g., Work)" class="w-full bg-gray-100 dark:bg-gray-700 border-2 border-transparent focus:border-blue-500 focus:ring-0 rounded-lg px-4 py-2 text-sm text-gray-800 dark:text-gray-200">
+                <button id="addTaskBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg shadow-md hover:shadow-lg transform hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:focus:ring-offset-gray-800 shrink-0">Add Task</button>
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-center gap-2 mb-6 border-b border-gray-200 dark:border-gray-700 pb-4">
+            <div id="filter-buttons" class="flex gap-2">
+                <button data-filter="all" class="filter-btn px-4 py-1.5 text-sm font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700">All</button>
+                <button data-filter="active" class="filter-btn px-4 py-1.5 text-sm font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700">Active</button>
+                <button data-filter="completed" class="filter-btn px-4 py-1.5 text-sm font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700">Completed</button>
+            </div>
+            <select id="category-filter" class="bg-gray-100 dark:bg-gray-700 border-2 border-transparent rounded-lg px-3 py-1.5 text-sm text-gray-500 dark:text-gray-400 focus:border-blue-500 focus:ring-0">
+                <option value="all">All Categories</option>
+            </select>
+        </div>
+
+        <div id="task-list-container">
+            <ul id="taskList" class="space-y-3"></ul>
+            <div id="empty-state" class="hidden text-center py-8">
+                <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <h3 class="mt-2 text-lg font-medium text-gray-900 dark:text-white">All clear!</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">You have no tasks for this category.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="delete-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+        <div class="modal-enter bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-sm">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white">Delete Task</h3>
+            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Are you sure you want to delete this task? This action cannot be undone.</p>
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="cancel-delete-btn" class="px-4 py-2 bg-gray-200 dark:bg-gray-600 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500">Cancel</button>
+                <button id="confirm-delete-btn" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Element References ---
+            const taskInput = document.getElementById('taskInput');
+            const categoryInput = document.getElementById('categoryInput');
+            const addTaskBtn = document.getElementById('addTaskBtn');
+            const taskList = document.getElementById('taskList');
+            const filterButtons = document.getElementById('filter-buttons');
+            const categoryFilter = document.getElementById('category-filter');
+            const emptyState = document.getElementById('empty-state');
+            const themeToggle = document.getElementById('theme-toggle');
+            const lightIcon = document.getElementById('theme-icon-light');
+            const darkIcon = document.getElementById('theme-icon-dark');
+            const deleteModal = document.getElementById('delete-modal');
+            const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+            const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+
+            // --- Application State ---
+            let tasks = [];
+            let currentFilter = 'all';
+            let currentCategoryFilter = 'all';
+            let taskToDelete = null;
+
+            // --- Theme Management ---
+            const updateThemeIcons = (theme) => {
+                lightIcon.classList.toggle('hidden', theme === 'dark');
+                darkIcon.classList.toggle('hidden', theme === 'light');
+            };
+            const toggleTheme = () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                const newTheme = isDark ? 'dark' : 'light';
+                localStorage.setItem('theme', newTheme);
+                updateThemeIcons(newTheme);
+            };
+
+            // --- Local Storage ---
+            const saveTasks = () => localStorage.setItem('tasks', JSON.stringify(tasks));
+            const loadTasks = () => JSON.parse(localStorage.getItem('tasks')) || [];
+
+            // --- UI Updates ---
+            const updateFilterButtons = () => {
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.classList.toggle('filter-btn-active', btn.dataset.filter === currentFilter);
+                });
+            };
+            const updateCategoryFilter = () => {
+                const categories = ['all', ...new Set(tasks.map(task => task.category).filter(Boolean))];
+                categoryFilter.innerHTML = '';
+                categories.forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat;
+                    option.textContent = cat === 'all' ? 'All Categories' : cat;
+                    categoryFilter.appendChild(option);
+                });
+                categoryFilter.value = currentCategoryFilter;
+            };
+
+            // --- Core Rendering ---
+            const renderTasks = () => {
+                const statusFiltered = tasks.filter(task => {
+                    if (currentFilter === 'active') return !task.completed;
+                    if (currentFilter === 'completed') return task.completed;
+                    return true;
+                });
+                const categoryFiltered = statusFiltered.filter(task => {
+                    if (currentCategoryFilter === 'all') return true;
+                    return task.category === currentCategoryFilter;
+                });
+                const sortedTasks = categoryFiltered.sort((a, b) => (a.isImportant === b.isImportant) ? a.id - b.id : a.isImportant ? -1 : 1);
+                
+                taskList.innerHTML = '';
+                emptyState.classList.toggle('hidden', sortedTasks.length > 0);
+
+                sortedTasks.forEach(task => {
+                    const li = document.createElement('li');
+                    li.className = `task-item-enter flex items-center bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg shadow-sm ${task.completed ? 'completed' : ''} ${task.isImportant ? 'border-l-4 border-yellow-400' : ''}`;
+                    li.dataset.id = task.id;
+
+                    const categoryHtml = task.category ? `<span class="text-xs font-semibold bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 rounded-full px-2 py-0.5 mr-2">${task.category}</span>` : '';
+
+                    li.innerHTML = `
+                        <input type="checkbox" ${task.completed ? 'checked' : ''} class="form-checkbox h-5 w-5 rounded text-blue-600 bg-gray-200 dark:bg-gray-600 border-gray-300 dark:border-gray-500 focus:ring-blue-500 shrink-0">
+                        <div class="flex-grow mx-3">
+                            <span class="task-text text-gray-700 dark:text-gray-300 cursor-pointer">${task.text}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            ${categoryHtml}
+                            <button class="priority-btn text-gray-400 hover:text-yellow-400" title="Toggle Priority">${task.isImportant ? '★' : '☆'}</button>
+                            <button class="delete-btn text-gray-400 hover:text-red-500" title="Delete Task">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    `;
+                    taskList.appendChild(li);
+                });
+                updateFilterButtons();
+                updateCategoryFilter();
+            };
+
+            // --- Task Manipulation ---
+            const saveAndRender = () => { saveTasks(); renderTasks(); };
+            const addTask = (text, category) => {
+                if (!text || text.trim() === '') return;
+                tasks.push({ id: Date.now(), text: text.trim(), completed: false, category, isImportant: false });
+                saveAndRender();
+            };
+            const findTask = (id) => tasks.find(task => task.id === id);
+            const toggleComplete = (id) => { const task = findTask(id); if(task) { task.completed = !task.completed; saveAndRender(); } };
+            const toggleImportance = (id) => { const task = findTask(id); if(task) { task.isImportant = !task.isImportant; saveAndRender(); } };
+            const updateTaskText = (id, newText) => { const task = findTask(id); if(task && newText.trim()) { task.text = newText.trim(); saveAndRender(); } };
+            
+            // --- Modal Logic ---
+            const showDeleteModal = (id) => { taskToDelete = id; deleteModal.classList.remove('hidden'); };
+            const hideDeleteModal = () => { taskToDelete = null; deleteModal.classList.add('hidden'); };
+            const confirmDelete = () => {
+                if (taskToDelete === null) return;
+                const taskElement = taskList.querySelector(`[data-id="${taskToDelete}"]`);
+                if (taskElement) {
+                    taskElement.classList.add('task-item-exit');
+                    taskElement.addEventListener('animationend', () => {
+                        tasks = tasks.filter(task => task.id !== taskToDelete);
+                        saveAndRender();
+                        hideDeleteModal();
+                    }, { once: true });
+                }
+            };
+
+            // --- Event Listeners ---
+            addTaskBtn.addEventListener('click', () => {
+                addTask(taskInput.value, categoryInput.value || null);
+                taskInput.value = ''; categoryInput.value = '';
+                taskInput.focus();
+            });
+            taskInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') addTaskBtn.click(); });
+            filterButtons.addEventListener('click', (e) => {
+                if (e.target.matches('.filter-btn')) { currentFilter = e.target.dataset.filter; renderTasks(); }
+            });
+            categoryFilter.addEventListener('change', (e) => { currentCategoryFilter = e.target.value; renderTasks(); });
+            
+            taskList.addEventListener('click', (e) => {
+                const li = e.target.closest('li');
+                if (!li) return;
+                const id = Number(li.dataset.id);
+                if (e.target.closest('.delete-btn')) showDeleteModal(id);
+                else if (e.target.closest('.priority-btn')) toggleImportance(id);
+                else if (e.target.matches('input[type="checkbox"]')) toggleComplete(id);
+            });
+
+            taskList.addEventListener('dblclick', (e) => {
+                if (e.target.matches('.task-text')) {
+                    const span = e.target;
+                    const li = span.closest('li');
+                    const id = Number(li.dataset.id);
+                    const task = findTask(id);
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = task.text;
+                    input.className = 'w-full bg-gray-200 dark:bg-gray-600 rounded px-1 py-0';
+                    span.parentElement.replaceChild(input, span);
+                    input.focus();
+                    input.addEventListener('blur', () => updateTaskText(id, input.value));
+                    input.addEventListener('keypress', (e) => { if (e.key === 'Enter') input.blur(); });
+                }
+            });
+
+            confirmDeleteBtn.addEventListener('click', confirmDelete);
+            cancelDeleteBtn.addEventListener('click', hideDeleteModal);
+            themeToggle.addEventListener('click', toggleTheme);
+            
+            // --- Initial Load ---
+            tasks = loadTasks();
+            renderTasks();
+            const currentTheme = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            updateThemeIcons(currentTheme);
+        });
+    </script>
+</body>
+</html>
